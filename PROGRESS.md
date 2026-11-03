@@ -27,6 +27,12 @@ charge presets (รายการด่วน), and Export เป็นรู�
 2026-10-29 (`release/Apartment Manager Setup 1.5.0.exe`, built on macOS). All
 tested by suite; none yet tried by the owner on Windows. See [Added on 2026-10-28](#added-on-2026-10-28).
 
+**1.5.1 on 2026-11-04** (`release/Apartment Manager Setup 1.5.1.exe`, built on
+macOS): a move-out date can be corrected from แก้สัญญา, including on an ended
+lease from the ผู้เช่า page, instead of deleting the lease; the overlap refusal
+says which date to change; สิ้นเดือนนี้ gives the 1st of next month. See
+[Fixed on 2026-11-02](#fixed-on-2026-11-02).
+
 ---
 
 ## How to run it
