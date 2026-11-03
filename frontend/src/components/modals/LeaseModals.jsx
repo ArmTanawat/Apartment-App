@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { todayLocal } from '../../lib/helpers.js';
+import { isoLocal, todayLocal } from '../../lib/helpers.js';
 import { useSubmit } from '../../lib/useSubmit.js';
 import DateField from '../DateField.jsx';
 import ErrBox from '../ErrBox.jsx';
@@ -177,9 +177,12 @@ export function MoveOutModal({ unitId }){
   const t = h.tenantOf(l.id);
   const [end, setEnd] = useState(TODAY);
 
+  // The 1st of next month: a tenant who stays to the end of this month leaves
+  // the room free from the 1st. Formatted as a local date, not toISOString(),
+  // which in Thailand turns local midnight on the 1st into the 30th or 31st.
   const monthEnd = () => {
-    const d = new Date(TODAY);
-    return new Date(d.getFullYear(), d.getMonth()+1, 1).toISOString().slice(0,10);
+    const [y, m] = TODAY.split('-').map(Number);
+    return isoLocal(new Date(y, m, 1));
   };
 
   // PUT /leases/:id/end is a named action rather than an edit, and it refuses
@@ -218,6 +221,7 @@ export function EditLeaseModal({ leaseId }){
   const l = leases.find(x=>x.id===leaseId);
   const t = h.tenantOf(leaseId);
   const [start, setStart] = useState(l.start_date);
+  const [end, setEnd] = useState(l.end_date || "");
   const [rent, setRent] = useState(String(l.monthly_rent));
   const [dep, setDep] = useState(String(l.deposit));
   const [guarantee, setGuarantee] = useState(l.guarantee ? String(l.guarantee) : "");
@@ -228,16 +232,24 @@ export function EditLeaseModal({ leaseId }){
   // moving a start date backwards into someone else's stay is refused there
   // and named there. There is no copy of that comparison here — two of them,
   // in two places, is how a board comes to disagree with a form.
+  //
+  // ห้องว่างตั้งแต่วันที่ is offered only on a lease that already has one. A
+  // move-out recorded a day late blocks the next tenant's move-in, and before
+  // this field the only way past it was deleting the old lease and its history.
+  // A lease with no end date is ended with ย้ายออก, not here, and a scheduled
+  // one is cancelled with ยกเลิกกำหนด on the room page — so this is never blank.
   const save = () => run(
     async () => {
       await updateLease(leaseId, {start_date:start, monthly_rent:parseFloat(rent),
-        deposit:parseFloat(dep), guarantee:money(guarantee), advance_rent:money(advance)});
+        deposit:parseFloat(dep), guarantee:money(guarantee), advance_rent:money(advance),
+        ...(l.end_date ? {end_date:end} : {})});
       closeModal();
     },
     () => !start ? "ใส่วันเข้าอยู่"
+      : (l.end_date && !end) ? "ใส่วันที่ห้องว่าง"
       : (isNaN(parseFloat(rent)) || parseFloat(rent) < 0) ? "ค่าเช่าต้องเป็นตัวเลข"
       : (isNaN(parseFloat(dep)) || parseFloat(dep) < 0) ? "มัดจำต้องเป็นตัวเลข"
-      : (l.end_date && start >= l.end_date) ? "วันเข้าอยู่ต้องก่อนวันที่ห้องว่าง"
+      : (end && start >= end) ? "วันเข้าอยู่ต้องก่อนวันที่ห้องว่าง"
       : badMoney(guarantee, advance));
 
   return (
@@ -247,6 +259,10 @@ export function EditLeaseModal({ leaseId }){
       <ErrBox>{error}</ErrBox>
       <div className="field"><label>วันเข้าอยู่</label>
         <DateField value={start} onChange={setStart} /></div>
+      {l.end_date && <div className="field"><label>ห้องว่างตั้งแต่วันที่</label>
+        <DateField value={end} onChange={setEnd} />
+        <div className="hint">ผู้เช่าคนต่อไปเข้าอยู่ได้ตั้งแต่วันนี้ บิลที่ออกไปแล้วไม่เปลี่ยน</div>
+      </div>}
       <div className="two">
         <div className="field"><label>ค่าเช่า/เดือน</label>
           <input className="num" value={rent} onChange={e=>setRent(e.target.value)} /></div>
@@ -257,9 +273,9 @@ export function EditLeaseModal({ leaseId }){
         advance={advance} setAdvance={setAdvance} />
       <div className="warn">แก้ค่าเช่าที่นี่มีผลกับบิลที่ออกหลังจากนี้เท่านั้น
         บิลเดือนก่อนที่ออกไปแล้วยังคงยอดเดิม</div>
-      {/* Only three things can be corrected here — วันเข้าอยู่, ค่าเช่า, มัดจำ.
-          The tenant and the room cannot, so a ย้ายเข้า on the wrong person or
-          the wrong room has nowhere else to go. */}
+      {/* The dates and the money can be corrected here. The tenant and the
+          room cannot, so a ย้ายเข้า on the wrong person or the wrong room has
+          nowhere else to go. */}
       <div className="actions" style={{justifyContent:"space-between"}}>
         <button className="btn danger" disabled={busy}
           onClick={() => openModal({kind:"deleteLease", leaseId})}>ลบสัญญานี้</button>
@@ -297,8 +313,9 @@ export function DeleteLeaseModal({ leaseId }){
   // lets the way out be offered instead of an error.
   const held = bills.filter(b => b.lease_id === leaseId);
 
-  // An ended lease is reached from the tenant page, not from แก้สัญญา, so
-  // there is no edit form to go back to.
+  // An ended lease is reached from the tenant page, where ลบสัญญา sits on its
+  // own row beside แก้สัญญา, so going back closes rather than opening a form
+  // the user did not come from.
   const ended = l.end_date && l.end_date <= todayLocal();
   const back = () => ended ? closeModal() : openModal({kind:"editLease", leaseId});
 

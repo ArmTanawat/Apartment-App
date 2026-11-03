@@ -10,6 +10,18 @@ const router = express.Router();
 // to guarantee every check agrees. If the rule ever changes, it changes here.
 const ACTIVE_CONDITION = `(end_date IS NULL OR end_date > date('now','localtime'))`;
 
+// Today as the queries see it. Not new Date().toISOString(), which is UTC:
+// between midnight and 7am in Thailand that is still yesterday.
+const today = () => db.prepare(`SELECT date('now','localtime') AS d`).get().d;
+
+// '2026-11-02' → '02/11/2026', the way every date on screen is written.
+const dmy = iso => iso ? iso.split('-').reverse().join('/') : '';
+
+// The lease a date range ran into, said so the user can see both ends of it.
+const span = l => l.end_date
+  ? `เข้าอยู่ ${dmy(l.start_date)} ห้องว่างวันที่ ${dmy(l.end_date)}`
+  : `เข้าอยู่ ${dmy(l.start_date)} ยังไม่ได้ย้ายออก`;
+
 // GET /leases — every lease, with tenant and unit names joined in.
 //
 // Plain JOIN is correct here (not LEFT JOIN): a lease always has a tenant and
@@ -29,9 +41,10 @@ router.get('/', (req, res) => {
     ORDER BY u.floor, u.unit_number
   `).all();
 
+  const now = today();
   const withStatus = leases.map(l => ({
     ...l,
-    is_active: l.end_date === null || l.end_date > new Date().toISOString().slice(0, 10)
+    is_active: l.end_date === null || l.end_date > now
   }));
 
   res.json(withStatus);
@@ -127,10 +140,14 @@ router.post('/', (req, res) => {
       AND (? IS NULL OR l.start_date < ?)
   `).get(unit_id, start_date, newEnd, newEnd);
 
+  // Said with the way out. The usual cause is a move-in dated before the
+  // previous tenant's move-out, and the answer is one of those two dates.
   if (occupied) {
-    const until = occupied.end_date ? ` (ถึง ${occupied.end_date})` : '';
+    const way = occupied.end_date && occupied.start_date <= start_date
+      ? ` — ใส่วันเข้าอยู่ตั้งแต่ ${dmy(occupied.end_date)} หรือแก้วันห้องว่างในสัญญาของ ${occupied.full_name} ที่หน้าผู้เช่าก่อน`
+      : '';
     return res.status(400).json({
-      error: `ห้อง ${unit.unit_number} มีผู้เช่าอยู่แล้ว — ${occupied.full_name}${until}`
+      error: `ห้อง ${unit.unit_number} มีผู้เช่าอยู่แล้ว — ${occupied.full_name} (${span(occupied)})${way}`
     });
   }
 
@@ -169,7 +186,7 @@ router.put('/:id/end', (req, res) => {
     return res.status(404).json({ error: 'ไม่พบสัญญาเช่า' });
   }
 
-  const end_date = req.body.end_date || new Date().toISOString().slice(0, 10);
+  const end_date = req.body.end_date || today();
 
   if (end_date < lease.start_date) {
     return res.status(400).json({ error: 'วันที่ห้องว่างต้องไม่ก่อนวันเข้าอยู่' });
@@ -225,9 +242,8 @@ router.put('/:id', (req, res) => {
   `).get(lease.unit_id, lease.id, nextStart, nextEnd, nextEnd);
 
   if (clash) {
-    const until = clash.end_date ? ` (ถึง ${clash.end_date})` : '';
     return res.status(400).json({
-      error: `ช่วงวันที่ทับกับสัญญาของ ${clash.full_name}${until}`
+      error: `ช่วงวันที่ทับกับสัญญาของ ${clash.full_name} (${span(clash)})`
     });
   }
 

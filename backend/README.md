@@ -67,7 +67,7 @@ Work with nothing open. Everything below them is for the open building only.
 - `GET /leases/:id` — one lease, with its fees
 - `POST /leases` — move a tenant in (blocks double-booking)
 - `PUT /leases/:id/end` — move a tenant out
-- `PUT /leases/:id` — correct lease details (send `end_date: null` to cancel a scheduled move-out); refuses a change that would overlap another lease on the same room
+- `PUT /leases/:id` — correct lease details, including the move-out date of a lease that has already ended (send `end_date: null` to cancel a scheduled move-out); refuses a change that would overlap another lease on the same room
 - `DELETE /leases/:id` — delete (blocked if it has bills)
 
 ### Meter readings
@@ -203,7 +203,7 @@ not a backup.
 
 Every message a `400` or `404` carries is written in Thai, because it is shown
 to the user as it arrives. They name the specific thing —
-`ห้อง 203 มีผู้เช่าอยู่แล้ว — สมชาย ใจดี (ถึง 2026-09-15)`, not `Conflict`.
+`ห้อง 203 มีผู้เช่าอยู่แล้ว — สมชาย ใจดี (เข้าอยู่ 01/03/2026 ห้องว่างวันที่ 15/09/2026)`, not `Conflict`.
 
 The skip reasons in the `POST /bills/batch` response are read on screen the
 same way, so they are Thai too.

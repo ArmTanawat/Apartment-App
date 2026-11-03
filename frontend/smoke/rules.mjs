@@ -68,6 +68,25 @@ section('end_date is the day the room becomes free — the six places must agree
   const stillFine = await PUT(`/leases/${other.body.id}`, { start_date:'2026-06-16' });
   ok('and allows the boundary day itself', stillFine.status === 200, JSON.stringify(stillFine.body));
   await DEL(`/leases/${other.body.id}`);
+
+  // A move-out entered a day late. The refusal says which two dates to look
+  // at, and correcting the old lease's end date — not deleting it — is the way
+  // through. Moving that date back over the new tenant is refused in turn.
+  ok('the refusal says from which day the room is free',
+     overlap.body && overlap.body.error.includes('ใส่วันเข้าอยู่ตั้งแต่ 16/06/2026'),
+     overlap.body && overlap.body.error);
+  const earlier = await PUT(`/leases/${l1.body.id}`, { end_date:'2026-06-15' });
+  ok('an ended lease\'s move-out date can be corrected', earlier.status === 200,
+     JSON.stringify(earlier.body));
+  const now15 = await POST('/leases', { tenant_id:b.id, unit_id:u.id, start_date:'2026-06-15', monthly_rent:1000 });
+  ok('and the move-in it was blocking then goes through', now15.status === 201,
+     JSON.stringify(now15.body));
+  const later = await PUT(`/leases/${l1.body.id}`, { end_date:'2026-06-17' });
+  ok('moving it past the new tenant\'s move-in is refused', later.status === 400,
+     JSON.stringify(later.body));
+  ok('and that refusal names the new tenant',
+     later.body && later.body.error.includes('ผู้เช่า B'), later.body && later.body.error);
+  if(now15.status === 201) await DEL(`/leases/${now15.body.id}`);
   await DEL(`/leases/${l1.body.id}`);
 }
 

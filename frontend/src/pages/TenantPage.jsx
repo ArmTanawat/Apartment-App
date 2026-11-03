@@ -62,14 +62,17 @@ export default function TenantPage({ id }){
           <div className="rowlist">{rooms.map(r => (
             <div className="rowitem" key={r.lease.id}>
               <span><span className="num">{r.unit.unit_number}</span>
-                <small>{r.lease.start_date} {r.lease.end_date ? `ถึง ${r.lease.end_date}` : "— อยู่ต่อ"}</small></span>
+                <small>{dmy(r.lease.start_date)} {r.lease.end_date ? `ห้องว่าง ${dmy(r.lease.end_date)}` : "— อยู่ต่อ"}</small></span>
               <span><span className="num">{baht(r.lease.monthly_rent)}</span>
                 <button className="linkbtn" style={{marginLeft:"10px"}}
                   onClick={() => go({name:"room", id:r.unit.id})}>ดูห้อง</button>
                 {/* The room page shows only the lease running today, so an
                     ended lease — or one booked to start later — has its
-                    ลบสัญญา nowhere else. Offered on every row so there is one
-                    place that always has it. */}
+                    แก้สัญญา and ลบสัญญา nowhere else. Offered on every row so
+                    there is one place that always has them. A move-out
+                    entered a day late is corrected here, not deleted. */}
+                <button className="linkbtn" style={{marginLeft:"6px"}}
+                  onClick={() => openModal({kind:"editLease", leaseId:r.lease.id})}>แก้สัญญา</button>
                 <button className="linkbtn danger" style={{marginLeft:"6px"}}
                   onClick={() => openModal({kind:"deleteLease", leaseId:r.lease.id})}>ลบสัญญา</button></span>
             </div>

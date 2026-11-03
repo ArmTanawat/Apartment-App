@@ -49,10 +49,10 @@ const p2 = n => String(n).padStart(2, "0");
 // date('now','localtime') everywhere for exactly this reason: Thailand is
 // seven hours ahead, so between midnight and 7am a UTC date is yesterday and
 // a room whose lease ends today would show as occupied all morning.
-export const todayLocal = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`;
-};
+export const isoLocal = d =>
+  `${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`;
+
+export const todayLocal = () => isoLocal(new Date());
 
 export const thisMonth = () => todayLocal().slice(0, 7);
 

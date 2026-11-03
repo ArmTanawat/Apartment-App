@@ -406,7 +406,7 @@ than not offering.
 **Every error message is Thai.** All 81 of them, across the route files, plus
 the skip reasons in the `POST /bills/batch` response and the 500 handler in
 `server.js`. They keep the same specificity —
-`ห้อง 203 มีผู้เช่าอยู่แล้ว — สมชาย ใจดี (ถึง 2026-09-15)`, not `Conflict`. A
+`ห้อง 203 มีผู้เช่าอยู่แล้ว — สมชาย ใจดี (เข้าอยู่ 01/03/2026 ห้องว่างวันที่ 15/09/2026)`, not `Conflict`. A
 route added later has to be written the same way; `backend/README.md` says so.
 
 **`buildBill` refuses a half-entered reading.** A row can hold a previous figure
@@ -1134,6 +1134,43 @@ remembered in `settings.export_folder` (per building). `FRONTEND.md` §4 and §7
   months, and the refusals. `qrcode` and `jsqr` are root devDependencies for
   this check only. Not exercised: the `-2` name, since the seed has no handover
   month.
+
+## Fixed on 2026-11-02
+
+### Correcting a move-out date instead of deleting the lease
+
+Reported: a tenant's move-out was recorded as 02/11, the new tenant was entered
+with an earlier วันเข้าอยู่, and the overlap guard refused. The guard was right
+(a lease ending on the 2nd and one starting on the 1st do overlap), but the
+only way past it on screen was ลบสัญญา on the old lease, which erases a tenancy
+that really happened. `PUT /leases/:id` already accepted `end_date` and ran the
+overlap check against it; nothing on screen sent it.
+
+- **แก้สัญญา has ห้องว่างตั้งแต่วันที่** when the lease already has an end date.
+  An open lease is still ended with ย้ายออก, and a scheduled move-out is still
+  cancelled with ยกเลิกกำหนด on the room page, so the field is never blank.
+- **The ผู้เช่า page offers แก้สัญญา on every lease row**, beside ลบสัญญา. It was
+  the only place an ended lease is reachable, and it had only delete. The row
+  now reads `ห้องว่าง 02/11/2026` in วว/ดด/ปปปป instead of `ถึง 2026-11-02`, since
+  `ถึง` read as the last night slept.
+- **The refusal says what to do.** POST: `ห้อง 101 มีผู้เช่าอยู่แล้ว — X (เข้าอยู่
+  01/06/2026 ห้องว่างวันที่ 02/11/2026) — ใส่วันเข้าอยู่ตั้งแต่ 02/11/2026 หรือแก้
+  วันห้องว่างในสัญญาของ X ที่หน้าผู้เช่าก่อน`. The advice is left off when the
+  clashing lease starts after the new one. PUT names the other lease's dates
+  the same way.
+- **สิ้นเดือนนี้ on ย้ายออก gave the last day of the month**, not the 1st of the
+  next. It built local midnight on the 1st and formatted it with
+  `toISOString()`, which in Thailand is the previous day. It now uses
+  `isoLocal()` in `lib/helpers.js` (which `todayLocal()` uses too).
+- **Two UTC dates in `routes/leases.js`**: `is_active` on `GET /leases` and the
+  default for `PUT /leases/:id/end` without a date. Both now ask SQLite for
+  `date('now','localtime')`. No screen reads that `is_active`; it was wrong
+  between midnight and 7am anyway.
+
+Tests: `smoke:rules` checks the refusal text, correcting an ended lease's end
+date, that the blocked move-in then goes through, and that moving the end date
+back over the new tenant is refused. `smoke:stale` does the same correction
+through the ผู้เช่า page and แก้สัญญา.
 
 ## Where the two sides do not line up
 

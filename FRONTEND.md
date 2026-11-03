@@ -443,6 +443,8 @@ These strings land in `bill_items` and are never touched again. Editing a label 
 
 **A scheduled move-out must be visible.** `GET /units` returns `leaving_on` and `is_leaving` for a room whose tenant has a future end date. The room is still occupied, but it is about to come free, and a landlord looking for something to rent needs to see that. Show the date on the card and offer a กำลังจะว่าง filter.
 
+**A move-out date is corrected, not deleted.** แก้สัญญา carries ห้องว่างตั้งแต่วันที่ for any lease that already has one, and the ผู้เช่า page offers แก้สัญญา on every lease row, ended ones included, because that page is the only place an ended lease can be reached. A move-out entered a day late blocks the next move-in, and without this field the only way past it was ลบสัญญา, which erases a tenancy that happened.
+
 **Cancelling a scheduled move-out sends `end_date: null` explicitly.** `PUT /leases/:id` checks for the key with `in` rather than `??`, so a null clears it. Omitting the key keeps the existing date. Anywhere else that uses `??` for partial updates, clearing is not possible — check before assuming a field can be blanked.
 
 **Meter readings are editable from two places.** The บันทึกมิเตอร์ page for the monthly walk-through, and the room page for fixing one room on its own. Both call the same `POST /readings` and `PUT /readings/:id`. Duplicating the entry point is worth it — going to a list of sixteen rooms to correct the one already open is friction for no reason.

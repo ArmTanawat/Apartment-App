@@ -119,4 +119,44 @@ await click(byText('.modal .btn', 'ปิด'));
   }
 }
 
+// A move-out entered a day late blocks the next move-in. The tenant page is
+// where an ended lease lives, and correcting its date there — rather than
+// deleting the lease and its history — is the way through.
+section('an ended lease\'s move-out date is corrected from the tenant page');
+{
+  const u = await api('POST', '/units', { unit_number: 'S91', floor: 9, base_rent: 3000 });
+  const was = await api('POST', '/tenants', { full_name: 'ผู้เช่า ย้ายออกช้าไปวัน' });
+  const next = await api('POST', '/tenants', { full_name: 'ผู้เช่า เข้าวันก่อน' });
+  const l = await api('POST', '/leases', { tenant_id: was.id, unit_id: u.id,
+    start_date: '2026-01-01', end_date: '2026-06-16', monthly_rent: 3000 });
+  const blocked = await fetch(API + '/leases', { method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ tenant_id: next.id, unit_id: u.id, start_date: '2026-06-15' }) });
+  check('the earlier move-in is refused first', blocked.status === 400);
+
+  await remount();
+  await nav('ผู้เช่า');
+  await click($$('.ttable tbody tr').find(r => r.textContent.includes('ย้ายออกช้าไปวัน')));
+  const row = $$('.rowitem').find(r => r.textContent.includes('S91'));
+  check('the row says when the room is free', row && row.textContent.includes('ห้องว่าง 16/06/2026'),
+    row && row.textContent);
+  await click(byText('.linkbtn', 'แก้สัญญา', row));
+  // No showPicker here, so DateField is the plain date input it falls back to.
+  const dates = $$('.modal input[type="date"]');
+  check('แก้สัญญา offers ห้องว่างตั้งแต่วันที่', dates.length === 2 && !!byText('.modal label', 'ห้องว่างตั้งแต่วันที่'),
+    `${dates.length} date boxes`);
+  await type(dates[1], '2026-06-15');
+  await click(byText('.modal .btn', 'บันทึก'), 400);
+  check('the dialog closes', !$('.modal'));
+  const after = await api('GET', `/leases/${l.id}`);
+  check('the move-out date is corrected', after.end_date === '2026-06-15', after.end_date);
+  const moved = await api('POST', '/leases', { tenant_id: next.id, unit_id: u.id, start_date: '2026-06-15' });
+  check('and the move-in it blocked now goes through', !!moved.id, JSON.stringify(moved));
+
+  if (moved.id) await api('DELETE', `/leases/${moved.id}`);
+  await api('DELETE', `/leases/${l.id}`);
+  await api('DELETE', `/tenants/${next.id}`);
+  await api('DELETE', `/tenants/${was.id}`);
+  await api('DELETE', `/units/${u.id}`);
+}
+
 done();
