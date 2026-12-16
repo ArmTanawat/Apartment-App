@@ -13,6 +13,7 @@
     "smoke:offline": "vite build --ssr smoke/offline.jsx --outDir smoke-dist && node smoke-dist/offline.js",
     "smoke:stale": "vite build --ssr smoke/stale.jsx --outDir smoke-dist && node smoke-dist/stale.js",
     "smoke:share": "vite build --ssr smoke/share.jsx --outDir smoke-dist && node smoke-dist/share.js",
+    "smoke:paper": "vite build --ssr smoke/paper.jsx --outDir smoke-dist && node smoke-dist/paper.js",
     "smoke:rules": "node smoke/rules.mjs",
     "smoke:screens": "vite build --ssr smoke/screens.jsx --outDir smoke-dist && node smoke-dist/screens.js",
     "check-text": "node smoke/text.mjs",

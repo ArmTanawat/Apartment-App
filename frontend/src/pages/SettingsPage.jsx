@@ -28,14 +28,25 @@ export default function SettingsPage(){
 
   // The write follows shortly behind the typing rather than going out per
   // character. A failure is said once, at the top of the page.
+  //
+  // Leaving the page sends what is still waiting rather than dropping it. It
+  // used to clear the timers, so a figure typed and then left within 0.4 s —
+  // type 1, click บิล — was never saved, and the bill went on using the old one.
+  const pending = useRef({});
   const schedule = (key, value) => {
     clearTimeout(timers.current[key]);
+    pending.current[key] = value;
     timers.current[key] = setTimeout(async () => {
+      delete pending.current[key];
       try { await patchSettings({ [key]: value }); setError(null); }
       catch (e) { setError(messageOf(e)); }
     }, 400);
   };
-  useEffect(() => () => Object.values(timers.current).forEach(clearTimeout), []);
+  useEffect(() => () => {
+    Object.values(timers.current).forEach(clearTimeout);
+    if(Object.keys(pending.current).length) patchSettings(pending.current).catch(() => {});
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const setNumber = (key, s) => {
     setDrafts(d => ({ ...d, [key]: s }));

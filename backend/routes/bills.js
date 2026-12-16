@@ -6,7 +6,7 @@
 
 const express = require('express');
 const { db } = require('../db.js');
-const { FEE_BASIS } = require('../fee-basis.js');
+const { FEE_BASIS, LEASE_FEE_ORDER } = require('../fee-basis.js');
 
 const router = express.Router();
 
@@ -508,7 +508,7 @@ function buildBill(leaseId, period, options = {}) {
     FROM lease_fees lf
     JOIN fee_types ft ON ft.id = lf.fee_type_id
     WHERE lf.lease_id = ?
-    ORDER BY ft.name
+    ORDER BY ${LEASE_FEE_ORDER}
   `).all(leaseId);
 
   const recurringFees = allRecurring.filter(f => !f.percent_of);
@@ -551,17 +551,20 @@ function buildBill(leaseId, period, options = {}) {
   // basis it was a share of — and, for `subtotal`, which figures went into it
   // — cannot be recovered from the bill afterwards, only from the fee that was
   // attached to the lease at the time.
-  const shareItems = shareFees.map(f => {
-    const from = basisAmount[f.percent_of] ?? 0;
-    return {
-      label: f.name,
-      detail: 'รายเดือน Monthly',
-      amount: money(from * f.percent / 100),
-    };
-  });
+  //
+  // Every recurring fee, fixed or share, prints in the order set on ห้อง
+  // (LEASE_FEE_ORDER). Position has no effect on the arithmetic — every basis
+  // above is already settled — so a share may sit above the lines it is a
+  // share of if that is how the owner wants the paper to read.
+  const shareAmount = f => money((basisAmount[f.percent_of] ?? 0) * f.percent / 100);
+  const recurringItems = allRecurring.map(f => ({
+    label: f.name,
+    detail: 'รายเดือน Monthly',
+    amount: f.percent_of ? shareAmount(f) : money(f.amount),
+  }));
 
   const fees_amount = money(
-    fixed_amount + shareItems.reduce((sum, i) => sum + i.amount, 0)
+    fixed_amount + shareFees.reduce((sum, f) => sum + shareAmount(f), 0)
   );
 
   const total = money(rent_amount + water_amount + elec_amount + fees_amount);
@@ -574,14 +577,19 @@ function buildBill(leaseId, period, options = {}) {
   //
   // Fee names come from fee_types.name and one_time_charges.description, both
   // typed by the user — so those are bilingual only if typed that way.
+  //
+  // This month's one-time charges go straight after the last FIXED recurring
+  // fee. Shares the owner has left at the bottom of the list therefore stay
+  // below them, after the lines they may be a share of — which is where shares
+  // always printed, so a room nobody has reordered prints exactly as before.
+  const lastFixed = allRecurring.map(f => !f.percent_of).lastIndexOf(true);
   const items = [
     { label: 'ค่าเช่า Rent', detail: rentDetail, amount: rent_amount },
     { label: 'ค่าน้ำ Water', detail: water.detail, amount: water_amount },
     { label: 'ค่าไฟ Electricity', detail: elec.detail, amount: elec_amount },
-    ...recurringFees.map(f => ({ label: f.name, detail: 'รายเดือน Monthly', amount: money(f.amount) })),
+    ...recurringItems.slice(0, lastFixed + 1),
     ...oneTimeCharges.map(c => ({ label: c.description, detail: 'ครั้งเดียว One-time', amount: money(c.amount) })),
-    // Last, after the lines they are a share of.
-    ...shareItems
+    ...recurringItems.slice(lastFixed + 1),
   ];
 
   return {

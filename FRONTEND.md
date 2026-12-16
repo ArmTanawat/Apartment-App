@@ -359,6 +359,8 @@ Labels are already bilingual and frozen into the record, so nothing is translate
 
 **Compare the line items, not the total.** Two mistakes can cancel out — a meter corrected downwards by 450 and a repair added for 450 leave the total identical while both lines are wrong. Comparing totals alone reports "nothing changed" on a bill that is wrong twice over.
 
+**Nor the amounts alone.** A line whose baht are the same but whose `detail` differs is a change too (`kind: 'detail'`, shown as ยอดเท่าเดิม รายละเอียดเปลี่ยน). Both readings moved up by one under the minimum leave the amount alone and the printed ก่อนหน้า/ปัจจุบัน wrong; at 18 a unit, a minimum of 18 baht for the first unit and no minimum at all come to the same figure. So is a change in the order of the recurring fee lines (`kind: 'order'`), which the owner sets with ↑ ↓ on ห้อง. Only those lines are compared for order: they are the only ones whose place the owner chooses.
+
 When the items differ, show a banner saying the data changed after this bill was made, with a link to see exactly which lines moved. Offer two choices: keep the bill as issued, or regenerate.
 
 **Correcting a bill is: fix the data, then regenerate.** In that order. Deleting first and fixing afterwards means an abandoned correction leaves no bill at all. So editing a reading or adding a charge is allowed at any time, the old bill stays intact and stale, and one confirmed action deletes and recreates it.

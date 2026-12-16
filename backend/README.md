@@ -87,8 +87,9 @@ Work with nothing open. Everything below them is for the open building only.
 - `PUT /fees/types/:id` — rename, reprice, or retire
 - `DELETE /fees/types/:id` — only if never used
 - `GET /fees/lease` — every recurring fee on every lease
-- `GET /fees/lease/:leaseId` — recurring fees for a tenant
+- `GET /fees/lease/:leaseId` — recurring fees for a tenant, in print order (`sort_order`, then fixed before share, then name)
 - `POST /fees/lease` — attach a recurring fee
+- `PUT /fees/lease/order` — `{lease_id, ids}`: every fee on that lease, top first, in the order the bill prints them. Refused (400) unless `ids` is exactly that lease's fees, each once. Returns the list in its new order. Declared before `/lease/:id`
 - `PUT /fees/lease/:id` — change the amount
 - `DELETE /fees/lease/:id` — stop charging it
 - `GET /fees/onetime/:leaseId?period=2026-08` — one-time charges

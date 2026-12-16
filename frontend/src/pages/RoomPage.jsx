@@ -15,7 +15,7 @@ import { useUi } from '../state/UiContext.jsx';
  * still gets a bill for that month, and a repair found afterwards is theirs to
  * pay. Filtering by "who is here now" makes that impossible, silently. */
 export default function RoomPage({ id }){
-  const { units, leases, bills, readings, feeBasis, h, updateLease, deleteCharge } = useData();
+  const { units, leases, bills, readings, feeBasis, h, updateLease, deleteCharge, orderLeaseFees } = useData();
   const { period, go, openModal, detailRevision, bumpDetail } = useUi();
 
   const u = units.find(x=>x.id===id);
@@ -46,6 +46,16 @@ export default function RoomPage({ id }){
     setActionError(null);
     try { await fn(); } catch(e){ setActionError(messageOf(e)); }
   };
+
+  // ↑ ↓ on a recurring fee. The order is the order the bill prints them in;
+  // a bill already made keeps its old order until it is made again, and
+  // opening it says so.
+  const moveFee = (index, step) => run(async () => {
+    const ids = fees.map(f => f.id);
+    [ids[index], ids[index + step]] = [ids[index + step], ids[index]];
+    await orderLeaseFees(l.id, ids);
+    bumpDetail();
+  });
 
   const missing = t ? [!t.phone?"เบอร์โทร":null,!t.address?"ที่อยู่":null].filter(Boolean) : [];
 
@@ -156,15 +166,24 @@ export default function RoomPage({ id }){
           onClick={() => openModal({kind:"fee", leaseId:l.id, feeId:null})}>+ เพิ่ม</button>}</h2>
         {!l ? <p className="none">ต้องมีผู้เช่าก่อน</p>
           : fees.length ? (
-            <div className="rowlist">{fees.map(f => (
+            <div className="rowlist">{fees.map((f, i) => (
               <div className="rowitem" key={f.id}>
                 {/* A share has no agreed baht figure — it is worked out from
                     this room's own bill each month — so the rule is shown in
                     place of a number that would only ever be a guess. */}
                 <span>{f.name}<small>เก็บทุกเดือน{f.percent_of ? ` · คิดตาม${feeBasis[f.percent_of] || f.percent_of}` : ""}</small></span>
                 <span><span className="num">{f.percent_of ? `${f.percent}%` : baht(f.amount)}</span>
+                  {/* Top to bottom here is top to bottom on the paper. */}
+                  {fees.length > 1 && <>
+                    <button className="linkbtn" style={{marginLeft:"10px"}} disabled={i === 0}
+                      title="ขึ้นไปก่อนบนบิล" aria-label={`เลื่อน ${f.name} ขึ้น`}
+                      onClick={() => moveFee(i, -1)}>↑</button>
+                    <button className="linkbtn" style={{marginLeft:"4px"}} disabled={i === fees.length - 1}
+                      title="ลงไปทีหลังบนบิล" aria-label={`เลื่อน ${f.name} ลง`}
+                      onClick={() => moveFee(i, 1)}>↓</button>
+                  </>}
                   <button className="linkbtn" style={{marginLeft:"10px"}}
-                    onClick={() => openModal({kind:"fee", leaseId:f.lease_id, feeId:f.id})}>แก้</button>
+                    onClick={() => openModal({kind:"fee", leaseId:l.id, feeId:f.id})}>แก้</button>
                   <button className="linkbtn danger" style={{marginLeft:"6px"}}
                     onClick={() => openModal({kind:"deleteFee", leaseId:l.id, feeId:f.id})}>ลบ</button>
                 </span>

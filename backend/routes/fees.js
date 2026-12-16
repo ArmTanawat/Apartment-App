@@ -10,7 +10,7 @@
 
 const express = require('express');
 const { db } = require('../db.js');
-const { FEE_BASIS, FEE_BASIS_KEYS } = require('../fee-basis.js');
+const { FEE_BASIS, FEE_BASIS_KEYS, LEASE_FEE_ORDER } = require('../fee-basis.js');
 
 const router = express.Router();
 
@@ -163,21 +163,22 @@ router.delete('/types/:id', (req, res) => {
 // Declared before '/lease/:leaseId' so the bare path is not read as a lease id.
 router.get('/lease', (req, res) => {
   const fees = db.prepare(`
-    SELECT lf.id, lf.lease_id, lf.amount, lf.fee_type_id, lf.percent_of, lf.percent, ft.name
+    SELECT lf.id, lf.lease_id, lf.amount, lf.fee_type_id, lf.percent_of, lf.percent, lf.sort_order, ft.name
     FROM lease_fees lf
     JOIN fee_types ft ON ft.id = lf.fee_type_id
-    ORDER BY lf.lease_id, ft.name
+    ORDER BY lf.lease_id, ${LEASE_FEE_ORDER}
   `).all();
   res.json(fees);
 });
 
+// In the order the bill prints them, which is the order ห้อง lists them.
 router.get('/lease/:leaseId', (req, res) => {
   const fees = db.prepare(`
-    SELECT lf.id, lf.amount, lf.fee_type_id, lf.percent_of, lf.percent, ft.name
+    SELECT lf.id, lf.lease_id, lf.amount, lf.fee_type_id, lf.percent_of, lf.percent, lf.sort_order, ft.name
     FROM lease_fees lf
     JOIN fee_types ft ON ft.id = lf.fee_type_id
     WHERE lf.lease_id = ?
-    ORDER BY ft.name
+    ORDER BY ${LEASE_FEE_ORDER}
   `).all(req.params.leaseId);
 
   res.json(fees);
@@ -219,14 +220,20 @@ router.post('/lease', (req, res) => {
   // not used and is kept at zero rather than left to look meaningful.
   const finalAmount = percent_of ? 0 : (amount ?? feeType.default_amount);
 
+  // A new fee goes to the bottom of the room's list, after whatever order the
+  // user has already set.
+  const { last } = db.prepare('SELECT MAX(sort_order) AS last FROM lease_fees WHERE lease_id = ?')
+    .get(lease_id);
+
   try {
     const result = db.prepare(`
-      INSERT INTO lease_fees (lease_id, fee_type_id, amount, percent_of, percent)
-      VALUES (?, ?, ?, ?, ?)
-    `).run(lease_id, fee_type_id, finalAmount, percent_of, percent_of ? percent : null);
+      INSERT INTO lease_fees (lease_id, fee_type_id, amount, percent_of, percent, sort_order)
+      VALUES (?, ?, ?, ?, ?, ?)
+    `).run(lease_id, fee_type_id, finalAmount, percent_of, percent_of ? percent : null,
+      last === null ? 0 : last + 1);
 
     const created = db.prepare(`
-      SELECT lf.id, lf.amount, lf.fee_type_id, lf.percent_of, lf.percent, ft.name
+      SELECT lf.id, lf.lease_id, lf.amount, lf.fee_type_id, lf.percent_of, lf.percent, lf.sort_order, ft.name
       FROM lease_fees lf JOIN fee_types ft ON ft.id = lf.fee_type_id
       WHERE lf.id = ?
     `).get(result.lastInsertRowid);
@@ -238,6 +245,43 @@ router.post('/lease', (req, res) => {
     }
     throw err;
   }
+});
+
+// PUT /fees/lease/order — the order a room's recurring fees print in.
+// Body: { lease_id: 7, ids: [12, 9, 15] }, every fee on that lease, top first.
+//
+// The whole list rather than "move this one up": a list the screen had out of
+// date is refused instead of being applied to rows it never saw.
+//
+// Declared before '/lease/:id' so "order" is not read as a fee id.
+router.put('/lease/order', (req, res) => {
+  const { lease_id, ids } = req.body;
+
+  if (!lease_id || !Array.isArray(ids)) {
+    return res.status(400).json({ error: 'ต้องระบุสัญญาเช่าและลำดับค่าธรรมเนียม' });
+  }
+
+  const have = db.prepare('SELECT id FROM lease_fees WHERE lease_id = ?')
+    .all(lease_id).map(r => r.id);
+  const given = ids.map(Number);
+  const same = given.length === have.length
+    && new Set(given).size === given.length
+    && given.every(id => have.includes(id));
+  if (!same) {
+    return res.status(400).json({
+      error: 'รายการค่าธรรมเนียมของห้องนี้เปลี่ยนไปแล้ว ปิดแล้วเปิดหน้าห้องใหม่ แล้วลองเรียงอีกครั้ง'
+    });
+  }
+
+  const setOrder = db.prepare('UPDATE lease_fees SET sort_order = ? WHERE id = ?');
+  db.transaction(() => given.forEach((id, index) => setOrder.run(index, id)))();
+
+  res.json(db.prepare(`
+    SELECT lf.id, lf.lease_id, lf.amount, lf.fee_type_id, lf.percent_of, lf.percent, lf.sort_order, ft.name
+    FROM lease_fees lf JOIN fee_types ft ON ft.id = lf.fee_type_id
+    WHERE lf.lease_id = ?
+    ORDER BY ${LEASE_FEE_ORDER}
+  `).all(lease_id));
 });
 
 // PUT /fees/lease/12 — change the amount of a recurring fee
@@ -265,7 +309,7 @@ router.put('/lease/:id', (req, res) => {
     .run(amount, percent_of, percent_of ? percent : null, req.params.id);
 
   res.json(db.prepare(`
-    SELECT lf.id, lf.amount, lf.fee_type_id, lf.percent_of, lf.percent, ft.name
+    SELECT lf.id, lf.lease_id, lf.amount, lf.fee_type_id, lf.percent_of, lf.percent, lf.sort_order, ft.name
     FROM lease_fees lf JOIN fee_types ft ON ft.id = lf.fee_type_id
     WHERE lf.id = ?
   `).get(req.params.id));

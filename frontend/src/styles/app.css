@@ -213,6 +213,8 @@ h1{font-size:32px; font-weight:700; margin:0; line-height:1.4}
 .linkbtn{border:0; background:none; color:var(--muted); cursor:pointer; font-size:13px; padding:0}
 .linkbtn:hover{color:var(--ink); text-decoration:underline}
 .linkbtn.danger:hover{color:var(--vacant)}
+/* ↑ at the top of a list, ↓ at the bottom: nowhere to go. */
+.linkbtn:disabled{opacity:.3; cursor:default; text-decoration:none}
 .actions{display:flex; gap:8px; margin-top:16px; flex-wrap:wrap}
 
 /* ---------- meter table ---------- */

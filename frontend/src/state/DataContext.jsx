@@ -202,6 +202,8 @@ export function DataProvider({ children }){
       addLeaseFee: f => post('/fees/lease', f),
       updateLeaseFee: (id, patch) => put(`/fees/lease/${id}`, patch),
       deleteLeaseFee: id => del(`/fees/lease/${id}`),
+      // The whole list, top first — see PUT /fees/lease/order.
+      orderLeaseFees: (leaseId, ids) => put('/fees/lease/order', { lease_id: leaseId, ids }),
       addCharge: c => post('/fees/onetime', c),
       deleteCharge: id => del(`/fees/onetime/${id}`),
 

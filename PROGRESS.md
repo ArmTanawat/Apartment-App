@@ -33,6 +33,12 @@ lease from the ผู้เช่า page, instead of deleting the lease; the ov
 says which date to change; สิ้นเดือนนี้ gives the 1st of next month. See
 [Fixed on 2026-11-02](#fixed-on-2026-11-02).
 
+**1.5.2 on 2026-12-08** (`release/Apartment Manager Setup 1.5.2.exe`, built on
+macOS): ↑ ↓ on ห้อง sets the order recurring fees print on the bill; a saved
+bill reports a change when a line's wording or the fee order moved even if the
+baht did not; a rate typed on ตั้งค่า and left straight away is now saved. See
+[Fixed on 2026-11-27](#fixed-on-2026-11-27).
+
 ---
 
 ## How to run it
@@ -89,6 +95,7 @@ npm run smoke            # the main walk through the screens
 npm run smoke:offline    # what the screens do when the server is not there
 npm run smoke:stale      # what they do when the data changed underneath them
 npm run smoke:share      # fees that are a percentage of something else
+npm run smoke:paper      # fee order on the bill (↑ ↓ on ห้อง), and staleness when only the wording moved
 npm run smoke:screens    # filter counts, the month picker, printing, previews
 npm run smoke:rules      # the rules in CLAUDE.md, attacked at their boundaries
 npm run smoke:receipts   # ใบเสร็จ and รายงาน
@@ -1140,6 +1147,46 @@ remembered in `settings.export_folder` (per building). `FRONTEND.md` §4 and §7
   months, and the refusals. `qrcode` and `jsqr` are root devDependencies for
   this check only. Not exercised: the `-2` name, since the seed has no handover
   month.
+
+## Fixed on 2026-11-27
+
+### A bill whose wording changed but whose baht did not
+
+Reported: water's minimum changed from "1 unit, 18 baht" to 0 and the bill
+followed, but changing it back did not. The staleness check compared amounts
+only, and at 18 baht a unit the two settings come to the same figure for any
+room that used a unit or more; only `bill_items.detail` differed. The same hole
+let through a meter correction that moved both readings without changing the
+units used, which leaves the printed ก่อนหน้า/ปัจจุบัน wrong. `diffItems()` in
+`frontend/src/lib/bills.js` now also reports a line whose detail differs
+(`kind: 'detail'`) and a change in the order of the recurring fee lines
+(`kind: 'order'`). Bill wording has not changed since the first commit, so no
+old bill starts reporting a change it did not have. Not confirmed against the
+owner's own data: neither database on this machine had the 18-baht setting.
+
+### Ordering recurring fees on the bill
+
+↑ ↓ beside each fee under ค่าธรรมเนียมประจำ on ห้อง. `lease_fees.sort_order`,
+set by `PUT /fees/lease/order` (whole list, refused if it is not exactly that
+lease's fees). Previously fees printed by name with shares last, and nothing
+could change that. Unmoved fees keep that order (see `LEASE_FEE_ORDER` in
+`backend/fee-basis.js`), and one-time charges still sit between the fixed fees
+and any share left at the bottom. Reordering makes a saved bill report a change,
+and ออกบิลใหม่ prints it in the new order. Also fixed: แก้ on that list passed
+an undefined lease id, so the edit dialog opened without the fee's amount.
+
+### A rate typed on ตั้งค่า and then left was never saved
+
+Reported from the second machine: 0 units / 18 baht changed to 1 unit / 18
+baht, a room on 0 units still billed 0. ตั้งค่า writes 0.4 s after typing stops,
+and leaving the page cleared that timer — so typing and clicking straight to
+บิล dropped the change. It now sends whatever is still waiting when the page
+closes. The other way to get exactly that symptom is the month's
+คิดขั้นต่ำค่าน้ำค่าไฟ switch on บิล being off: then water is units × rate and 0
+units is 0 whatever ตั้งค่า says. Which of the two it was on that machine is not
+known.
+
+Covered by `smoke:paper`.
 
 ## Fixed on 2026-11-02
 

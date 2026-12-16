@@ -29,4 +29,18 @@ const FEE_BASIS = {
 
 const FEE_BASIS_KEYS = Object.keys(FEE_BASIS);
 
-module.exports = { FEE_BASIS, FEE_BASIS_KEYS };
+// The order a lease's recurring fees are listed in — on ห้อง and on the
+// printed bill alike. Here for the same reason as the bases: routes/fees.js
+// lists them and routes/bills.js prints them, and the two must agree or the
+// room page shows one order while the paper shows another.
+//
+// sort_order is what the ↑ ↓ buttons on ห้อง set. Fees that were never moved
+// all sit at 0, and for those the tie-break is the order bills always had:
+// fixed fees by name, then shares by name. That keeps every bill made before
+// sort_order existed printing — and comparing — exactly as it did.
+//
+// A fragment of ORDER BY, not a prepared statement. Expects lease_fees as
+// `lf` and fee_types as `ft`.
+const LEASE_FEE_ORDER = 'lf.sort_order, (lf.percent_of IS NOT NULL), ft.name';
+
+module.exports = { FEE_BASIS, FEE_BASIS_KEYS, LEASE_FEE_ORDER };

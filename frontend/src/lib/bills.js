@@ -53,7 +53,20 @@ export function rentOptionsOf(bill){
  * The comparison is line by line, NOT on the total. Two mistakes can cancel
  * out — a meter corrected down by 450 and a repair added for 450 leave the
  * total identical while both lines are wrong — and a total-only check would
- * report that nothing had changed. */
+ * report that nothing had changed.
+ *
+ * Nor on the amounts alone. The paper prints each line's working too, and two
+ * different rates can land on the same figure: with water at 18 a unit,
+ * "ขั้นต่ำ 18 บาท ครอบคลุม 1 หน่วย" and no minimum at all both come to 18 × the
+ * units used. Comparing amounts only, a minimum switched back on was never
+ * noticed and the paper went on printing the old wording. So a line whose
+ * figure is the same but whose working differs is a change (kind "detail").
+ *
+ * And the order of the recurring fees, which the owner sets on ห้อง and the
+ * paper follows (kind "order"). Only those lines: they are the only ones whose
+ * place the owner chooses — one-time charges are slotted in by the server. */
+const RECURRING = 'รายเดือน Monthly';
+
 export function diffItems(oldItems, newItems){
   const key = i => i.label;
   const oldMap = new Map(oldItems.map(i => [key(i), i]));
@@ -62,10 +75,20 @@ export function diffItems(oldItems, newItems){
 
   new Set([...oldMap.keys(), ...newMap.keys()]).forEach(k => {
     const a = oldMap.get(k), b = newMap.get(k);
-    if(!a) changes.push({ label:k, from:null, to:b.amount });
-    else if(!b) changes.push({ label:k, from:a.amount, to:null });
-    else if(a.amount !== b.amount) changes.push({ label:k, from:a.amount, to:b.amount });
+    if(!a) changes.push({ kind:'amount', label:k, from:null, to:b.amount });
+    else if(!b) changes.push({ kind:'amount', label:k, from:a.amount, to:null });
+    else if(a.amount !== b.amount) changes.push({ kind:'amount', label:k, from:a.amount, to:b.amount });
+    else if((a.detail || '') !== (b.detail || ''))
+      changes.push({ kind:'detail', label:k, from:a.detail || '', to:b.detail || '' });
   });
+
+  // Order is only worth reporting when the same fees are on both — a fee
+  // added or removed is already a change above, and says more.
+  const recurring = items => items.filter(i => i.detail === RECURRING).map(key);
+  const was = recurring(oldItems), now = recurring(newItems);
+  const sameFees = was.length === now.length && was.every(l => now.includes(l));
+  if(sameFees && was.some((l, i) => l !== now[i]))
+    changes.push({ kind:'order', label:'ลำดับค่าธรรมเนียมประจำ', from:was, to:now });
 
   return changes;
 }

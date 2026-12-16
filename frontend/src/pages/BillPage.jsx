@@ -76,9 +76,19 @@ export default function BillPage({ id }){
         <b>ข้อมูลเปลี่ยนไปหลังออกบิลนี้</b><br />
         บิลใบนี้เก็บตัวเลข ณ ตอนที่ออก จึงไม่เปลี่ยนตามข้อมูลที่แก้ทีหลัง
         <ul className="diff">{d.changes.map((c, i) => (
-          <li key={i}>{c.label}:{" "}
-            <b>{c.from === null ? "ไม่มี" : baht(c.from)}</b> →{" "}
-            <b>{c.to === null ? "ไม่มี" : baht(c.to)}</b></li>
+          c.kind === "order" ? (
+            <li key={i}>{c.label}:{" "}
+              <b>{c.from.join(", ")}</b> → <b>{c.to.join(", ")}</b></li>
+          ) : c.kind === "detail" ? (
+            /* Same figure, different working — the paper still needs
+               reprinting, because the working is printed on it. */
+            <li key={i}>{c.label} (ยอดเท่าเดิม รายละเอียดเปลี่ยน):{" "}
+              <b>{c.from || "—"}</b> → <b>{c.to || "—"}</b></li>
+          ) : (
+            <li key={i}>{c.label}:{" "}
+              <b>{c.from === null ? "ไม่มี" : baht(c.from)}</b> →{" "}
+              <b>{c.to === null ? "ไม่มี" : baht(c.to)}</b></li>
+          )
         ))}</ul>
         {/* A receipted bill can be corrected now. The receipt goes with the old
             bill, which is right — it carried no number and no figures of its

@@ -237,6 +237,10 @@ function openDatabase(file) {
   addColumn('fee_types', 'percent', 'REAL');
   addColumn('lease_fees', 'percent_of', 'TEXT');
   addColumn('lease_fees', 'percent', 'REAL');
+  // Where the fee sits on this room's bill, set by ↑ ↓ on ห้อง. 0 on every
+  // existing row, which keeps the order bills already had (LEASE_FEE_ORDER in
+  // fee-basis.js breaks the tie).
+  addColumn('lease_fees', 'sort_order', 'INTEGER NOT NULL DEFAULT 0');
 
   // Kept about a tenant, printed nowhere. Nullable with no default, so every
   // existing row simply has nothing in them until somebody types it.
